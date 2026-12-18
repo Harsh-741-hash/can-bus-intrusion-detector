@@ -1,0 +1,22 @@
+# Build outputs
+build/
+*.o
+*.a
+*.exe
+
+# Python caches & virtualenvs
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Runtime logs & recordings
+logs/
+
+# Local reference PDFs
+*.pdf
+
+# OS / editor noise
+.DS_Store
+Thumbs.db

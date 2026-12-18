@@ -1,0 +1,64 @@
+VERSION "1.0"
+
+NS_ :
+    BA_DEF_
+    BA_
+    BA_DEF_DEF_
+    CM_
+    VAL_
+
+BS_:
+
+BU_: Engine ABS Cluster Gateway
+
+BO_ 192 EngineData: 8 Engine
+ SG_ EngineRPM : 0|16@1+ (1,0) [0|8000] "rpm" Gateway,Cluster
+ SG_ CoolantTemp : 16|8@1+ (1,-40) [-40|150] "degC" Gateway,Cluster
+ SG_ Engine_Alive : 48|4@1+ (1,0) [0|15] "" Gateway
+ SG_ Engine_CRC : 56|8@1+ (1,0) [0|255] "" Gateway
+
+BO_ 416 VehicleSpeed: 4 ABS
+ SG_ Speed : 0|16@1+ (0.01,0) [0|300] "km/h" Gateway,Cluster
+ SG_ Speed_Alive : 16|4@1+ (1,0) [0|15] "" Gateway
+ SG_ Speed_CRC : 24|8@1+ (1,0) [0|255] "" Gateway
+
+BO_ 432 BrakeStatus: 4 ABS
+ SG_ BrakePressure : 0|12@1+ (0.1,0) [0|250] "bar" Gateway,Cluster
+ SG_ PedalPressed : 12|1@1+ (1,0) [0|1] "" Gateway,Cluster
+ SG_ Brake_Alive : 16|4@1+ (1,0) [0|15] "" Gateway
+ SG_ Brake_CRC : 24|8@1+ (1,0) [0|255] "" Gateway
+
+BO_ 992 ClusterStatus: 3 Cluster
+ SG_ CheckEngineLamp : 0|1@1+ (1,0) [0|1] "" Gateway
+ SG_ ABSWarningLamp : 1|1@1+ (1,0) [0|1] "" Gateway
+ SG_ BrakeWarningLamp : 2|1@1+ (1,0) [0|1] "" Gateway
+ SG_ CoolantWarningLamp : 3|1@1+ (1,0) [0|1] "" Gateway
+ SG_ Cluster_Alive : 8|4@1+ (1,0) [0|15] "" Gateway
+ SG_ Cluster_CRC : 16|8@1+ (1,0) [0|255] "" Gateway
+
+CM_ BU_ Gateway "IDS gateway. Listens to every frame and runs the five detectors.";
+CM_ BO_ 192 "Engine ECU, every 10 ms.";
+CM_ BO_ 416 "ABS ECU, every 20 ms.";
+CM_ BO_ 432 "ABS ECU, every 20 ms.";
+CM_ BO_ 992 "Cluster ECU, every 100 ms.";
+CM_ SG_ 192 Engine_Alive "Alive counter, +1 per frame, wraps 15 -> 0.";
+CM_ SG_ 192 Engine_CRC "CRC-8 SAE J1850 (poly 0x1D, init 0xFF, xor-out 0xFF) over all other bytes of the frame. Always the last byte.";
+CM_ SG_ 416 Speed_CRC "CRC-8 SAE J1850 over all other bytes. Always the last byte.";
+CM_ SG_ 432 Brake_CRC "CRC-8 SAE J1850 over all other bytes. Always the last byte.";
+CM_ SG_ 992 Cluster_CRC "CRC-8 SAE J1850 over all other bytes. Always the last byte.";
+
+BA_DEF_ BO_ "GenMsgCycleTime" INT 0 65535;
+BA_DEF_ SG_ "MaxRatePerSec" FLOAT 0 100000;
+BA_DEF_DEF_ "GenMsgCycleTime" 0;
+BA_DEF_DEF_ "MaxRatePerSec" 0;
+
+BA_ "GenMsgCycleTime" BO_ 192 10;
+BA_ "GenMsgCycleTime" BO_ 416 20;
+BA_ "GenMsgCycleTime" BO_ 432 20;
+BA_ "GenMsgCycleTime" BO_ 992 100;
+BA_ "MaxRatePerSec" SG_ 192 EngineRPM 4000;
+BA_ "MaxRatePerSec" SG_ 192 CoolantTemp 2;
+BA_ "MaxRatePerSec" SG_ 416 Speed 40;
+BA_ "MaxRatePerSec" SG_ 432 BrakePressure 500;
+
+VAL_ 432 PedalPressed 0 "Released" 1 "Pressed" ;
