@@ -2,7 +2,7 @@
 
 A simulated in-vehicle CAN bus and 5-stage intrusion detection system running on a **Raspberry Pi 5 (`aarch64`, Raspberry Pi OS Lite 64-bit, `canpi`)** over Linux virtual CAN (`vcan0`), paired with a **Windows laptop** acting as a remote compromised node over UDP—with zero physical CAN hardware required.
 
-> **Current Project Status:** Architecture, CAN database (`dbc/vehicle.dbc`), and the 7-phase build plan are complete, and **Phase 1** (`canpi` OS toolchain, `vcan0`, Python `.venv` with `python-can` `4.6.1` / `cantools` `46.0.0`, and `vehicle.dbc` verification) is verified on hardware. Implementation of Phases 2–7 is tracked in [docs/project-plan.md](docs/project-plan.md).
+> **Current Project Status:** Architecture, CAN database (`dbc/vehicle.dbc`), and the 7-phase build plan are complete. **Phase 1** (`canpi` OS toolchain, `vcan0`, `.venv`, `vehicle.dbc` verification) and **Phase 2** (`can_transport` C library with SocketCAN + UDP multicast backends, C/Python CRC-8 SAE J1850, and unit tests) are implemented and verified on `canpi`. Phases 3–7 are tracked in [docs/project-plan.md](docs/project-plan.md).
 
 ## Architecture
 

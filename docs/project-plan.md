@@ -1,6 +1,6 @@
 # Project Plan: CAN Bus Intrusion Detection System (IDS)
 
-> This plan breaks the CAN bus IDS project into seven sequential phases. Every CAN ID, signal definition, attribute, and CRC parameter matches [`dbc/vehicle.dbc`](../dbc/vehicle.dbc). Phase 1 has been verified on `canpi`.
+> This plan breaks the CAN bus IDS project into seven sequential phases. Every CAN ID, signal definition, attribute, and CRC parameter matches [`dbc/vehicle.dbc`](../dbc/vehicle.dbc). Phases 1–2 have been verified on `canpi`.
 >
 > Related docs: [`docs/README.md`](README.md) · [`docs/architecture.md`](architecture.md) · [`docs/readme-outline.md`](readme-outline.md)
 

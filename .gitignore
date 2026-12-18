@@ -3,6 +3,8 @@ build/
 *.o
 *.a
 *.exe
+tests/test_transport
+tests/test_crc8
 
 # Python caches & virtualenvs
 __pycache__/
