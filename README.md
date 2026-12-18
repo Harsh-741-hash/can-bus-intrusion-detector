@@ -2,7 +2,7 @@
 
 A simulated in-vehicle CAN bus and 5-stage intrusion detection system running on a **Raspberry Pi 5 (`aarch64`, Raspberry Pi OS Lite 64-bit, `canpi`)** over Linux virtual CAN (`vcan0`), paired with a **Windows laptop** acting as a remote compromised node over UDP—with zero physical CAN hardware required.
 
-> **Current Project Status:** Architecture, CAN database (`dbc/vehicle.dbc`), and the 7-phase build plan are complete. **Phase 1** (`canpi` OS toolchain, `vcan0`, `.venv`, `vehicle.dbc` verification) and **Phase 2** (`can_transport` C library with SocketCAN + UDP multicast backends, C/Python CRC-8 SAE J1850, and unit tests) are implemented and verified on `canpi`. Phases 3–7 are tracked in [docs/project-plan.md](docs/project-plan.md).
+> **Current Project Status:** Phases 1–5 and the Phase 6 evaluation harness (`eval/run_experiments.py`, `eval/evaluate.py`) are implemented and verified on `canpi`. Full `E1`–`E3` runs are underway on `canpi`, with `E4` and Phase 7 (`README.md` final results) next in [docs/project-plan.md](docs/project-plan.md).
 
 ## Architecture
 
@@ -30,7 +30,7 @@ A simulated in-vehicle CAN bus and 5-stage intrusion detection system running on
 
 ## Evaluation Plan (`E1`–`E4`)
 
-Five scripted attacks (`spoof`, `fuzz`, `flood`, `replay`, `suspension`; `20 × 60 s` each) plus `10 × 5-min` clean baselines, scored exclusively on the Pi's `CLOCK_MONOTONIC`:
+Five scripted attacks (`spoof`, `fuzz`, `flood`, `replay`, `suspension`; `20 × 60 s` each) plus `10 × 5-min` clean baselines, scored exclusively on the Pi's `CLOCK_MONOTONIC` (detection delay = attack frame sent -> alert raised on the Pi, measured from `ts_alert_ns - attack_start_mono_ns`):
 
 - **E1 (Pi Baseline, `tol = 0.5`)**: Local attacks + clean runs on `canpi`, recorded per run with `--record`.
 - **E2 (Timing Tolerance Sweep)**: Offline replay of E1 recordings via `--offline` at `tol = 0.2` and `1.0` (`tol = 0.5` is E1 itself).

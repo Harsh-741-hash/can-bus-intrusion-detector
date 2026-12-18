@@ -1,6 +1,6 @@
 # Project Plan: CAN Bus Intrusion Detection System (IDS)
 
-> This plan breaks the CAN bus IDS project into seven sequential phases. Every CAN ID, signal definition, attribute, and CRC parameter matches [`dbc/vehicle.dbc`](../dbc/vehicle.dbc). Phases 1–2 have been verified on `canpi`.
+> This plan breaks the CAN bus IDS project into seven sequential phases. Every CAN ID, signal definition, attribute, and CRC parameter matches [`dbc/vehicle.dbc`](../dbc/vehicle.dbc). Phases 1–5 and the Phase 6 evaluation harness are implemented on `canpi`.
 >
 > Related docs: [`docs/README.md`](README.md) · [`docs/architecture.md`](architecture.md) · [`docs/readme-outline.md`](readme-outline.md)
 
@@ -363,8 +363,8 @@ Phase 7: Review and README (rebuild detector + 12 interview questions)
 - **Evaluation Metric Definitions (`eval/evaluate.py`)**:
   1. **Detection Rate (%)**: `%` of the 20 runs with `>= 1` alert in `[attack_start_mono_ns, attack_end_mono_ns + 1_000_000_000]`.
   2. **False Alarms / min (Clean)**: `clean_alerts / total_clean_minutes` across the `10 × 5-min` (`50 min`) clean runs.
-  3. **Median Detection Delay (ms)**: `median((first_alert_ts_mono_ns - attack_start_mono_ns) / 1e6)` over detected runs.
-  4. **Worst Detection Delay (ms)**: `max((first_alert_ts_mono_ns - attack_start_mono_ns) / 1e6)` over detected runs.
+  3. **Median Detection Delay (ms)**: `median((first_alert_ts_alert_ns - attack_start_mono_ns) / 1e6)` over detected runs (delay = attack frame sent -> alert raised on the Pi).
+  4. **Worst Detection Delay (ms)**: `max((first_alert_ts_alert_ns - attack_start_mono_ns) / 1e6)` over detected runs.
   5. **Detectors Fired**: unique `detector` names observed in the attack window.
 - **Raspberry Pi 5 Resource Budgets**:
   - **CPU**: 3 C ECUs `< 2%` of 1 core; IDS Gateway `< 8%` of 1 core normal (`< 25%` during 5,000 fps flood); total steady-state stack `< 3%` of 4-core Pi 5 capacity.

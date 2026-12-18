@@ -211,7 +211,7 @@ Provide copy-pasteable commands (matching the exact scripts and paths in Part 1)
 - **Metric Definitions**:
   - **Detection Rate (%)**: Percentage of the 20 runs with `>= 1` alert inside `[attack_start_mono_ns, attack_end_mono_ns + 1_000_000_000]`.
   - **Clean False Alarms / min**: `clean_alerts / total_clean_minutes` across the 10 × 5-min clean runs.
-  - **Median / Worst Delay (ms)**: Median and maximum of `(first_alert_ts_mono_ns - attack_start_mono_ns) / 1e6` over detected runs.
+  - **Median / Worst Delay (ms)**: Median and maximum of `(first_alert_ts_alert_ns - attack_start_mono_ns) / 1e6` over detected runs (delay = attack frame sent -> alert raised on the Pi).
   - **Detectors Fired**: Unique `detector` names triggered during the attack window.
 
 #### 6.2 Structured Results Table (Template — Populate in Phase 6 Evaluation)

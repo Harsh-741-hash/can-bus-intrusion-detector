@@ -421,7 +421,8 @@ One UTF-8 JSON object per line, flushed per alert (or buffered `<= 50 ms`).
 
 | Field | Type | Description / Allowed Values |
 |---|---|---|
-| `ts_mono_ns` | `int` | Pi `CLOCK_MONOTONIC` timestamp in nanoseconds (`time.monotonic_ns()`) |
+| `ts_mono_ns` | `int` | Pi `CLOCK_MONOTONIC` frame receive timestamp in nanoseconds (`time.monotonic_ns()`) |
+| `ts_alert_ns` | `int` | Pi `CLOCK_MONOTONIC` timestamp after the raising detector ran (equals `ts_mono_ns` in `--offline` mode) |
 | `detector` | `str` | `"unknown_id"` \| `"timing"` \| `"flood"` \| `"plausibility"` \| `"sequence"` |
 | `severity` | `str` | `"WARN"` \| `"HIGH"` \| `"CRITICAL"` |
 | `can_id` | `str` | Uppercase zero-padded 3-hex-digit CAN ID (e.g., `"0x0C0"`, `"0x1A0"`, `"0x1B0"`, `"0x3E0"`, `"0x000"`) |
@@ -504,7 +505,7 @@ For each `(experiment, scenario)` pair, `eval/evaluate.py` joins `logs/alerts.js
    $$\text{FA / min} = \frac{\text{total\_clean\_alerts}}{\sum (\text{run\_end\_mono\_ns} - \text{run\_start\_mono\_ns}) / (60 \times 10^9)}$$
 
 3. **Median Detection Delay (ms)**:
-   Over detected runs, with `first_alert_ns(r)` = minimum alert `ts_mono_ns >= attack_start_mono_ns` inside the detection window:
+   Over detected runs, delay = attack frame sent -> alert raised on the Pi, with `first_alert_ns(r)` = minimum alert `ts_alert_ns >= attack_start_mono_ns` inside the detection window:
    $$\text{delay\_ms}(r) = \frac{\text{first\_alert\_ns}(r) - \text{attack\_start\_mono\_ns}}{10^6}$$
    $$\text{Median Detection Delay} = \operatorname{median}_{r \in \text{detected}} \text{delay\_ms}(r)$$
 
