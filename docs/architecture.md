@@ -11,16 +11,16 @@
 
 | Role | Host | Hardware / OS | Network & Bus Access |
 |---|---|---|---|
-| **Vehicle Bus & IDS Host** | `canpi` | Raspberry Pi 5 (BCM2712 4× Cortex-A76 @ 2.4 GHz, 8 GB RAM, 128 GB microSD), Raspberry Pi OS Lite 64-bit | Local Linux kernel `vcan0` virtual CAN interface; Ethernet LAN (`canpi`) |
-| **Remote Attacker Workstation** | Windows Laptop | Windows 10/11 with Python 3 (`attacker/attacker.py --mode udp`) | Same Ethernet LAN as `canpi`; **no CAN hardware** and **no native `vcan`** |
+| **Vehicle Bus & IDS Host** | `canpi` | Raspberry Pi 5 (BCM2712 4× Cortex-A76 @ 2.4 GHz, 8 GB RAM, 128 GB microSD), Raspberry Pi OS Lite 64-bit | Local Linux kernel `vcan0` virtual CAN interface; Wi-Fi (UDP) LAN (`canpi`) |
+| **Remote Attacker Workstation** | Windows Laptop | Windows 10/11 with Python 3 (`attacker/attacker.py --mode udp`) | Same Wi-Fi (UDP) LAN as `canpi`; **no CAN hardware** and **no native `vcan`** |
 
 ### 1.2 Why `vcan0` Is Host-Local and How Remote Attacks Work
 
 Linux virtual CAN (`vcan`) is a kernel-internal loopback network driver (`PF_CAN` / `SOCK_RAW`). Frames written to `vcan0` are cloned inside the Linux kernel on `canpi` to every local socket bound to `vcan0`, and **never leave the host network stack**. Windows does not implement Linux SocketCAN/`vcan`, and there is no physical CAN transceiver or USB-CAN adapter on the LAN.
 
-To demonstrate and measure a remote compromised node launching attacks over Ethernet without physical CAN hardware:
+To demonstrate and measure a remote compromised node launching attacks over Wi-Fi (UDP) without physical CAN hardware:
 - **Pi-Local Baseline (E1, E2, E3)**: `attacker/attacker.py --mode pi` runs directly on `canpi` and writes frames onto `vcan0` (or signals local ECU PIDs via `SIGSTOP`/`SIGCONT` for `suspension`).
-- **Remote Laptop-Over-Ethernet Demo & Benchmark (E4)**: `attacker/attacker.py --mode udp --target canpi:5555` sends attack frame packets and run-control markers over unicast UDP/Ethernet to `attacker/udp_bridge.py` on `canpi`. The bridge injects each frame onto `vcan0`, translates `suspension` control markers into Pi-local `SIGSTOP`/`SIGCONT` signals, and timestamps all ground-truth events using the Pi's `CLOCK_MONOTONIC`.
+- **Remote Laptop-Over-Wi-Fi (UDP) Demo & Benchmark (E4)**: `attacker/attacker.py --mode udp --target canpi:5555` sends attack frame packets and run-control markers over unicast Wi-Fi (UDP) to `attacker/udp_bridge.py` on `canpi`. The bridge injects each frame onto `vcan0`, translates `suspension` control markers into Pi-local `SIGSTOP`/`SIGCONT` signals, and timestamps all ground-truth events using the Pi's `CLOCK_MONOTONIC`.
 
 ---
 
@@ -285,11 +285,11 @@ Any frame sent by `engine_ecu`, `abs_ecu`, `cluster_ecu`, `attacker.py`, or `udp
 4. `ids_gateway.py` timestamps each received frame with `time.monotonic_ns()`, runs `D3 -> D1 -> D2 -> D5 -> D4`, and writes alerts to `logs/alerts.jsonl`.
 5. `eval/evaluate.py` correlates `logs/alerts.jsonl` against `logs/ground_truth.jsonl`.
 
-### 4.2 Path B — Remote Laptop-Over-Ethernet Demo & E4 Measurement Path
+### 4.2 Path B — Remote Laptop-Over-Wi-Fi (UDP) Demo & E4 Measurement Path
 
 ```text
 [ Windows Laptop ]                        [ Raspberry Pi 5 (canpi) ]
-+------------------+   UDP/Ethernet  +---------------+   SocketCAN   +-------+
++------------------+   Wi-Fi (UDP)   +---------------+   SocketCAN   +-------+
 | attacker.py      |<--------------->| udp_bridge.py |-------------->| vcan0 |
 | --mode udp       |   (port 5555)   | (Pi MONOTONIC |   (or SIGSTOP/| +--+--+
 | --target         |   FRAME, CTRL,  |  timestamping,|    SIGCONT;   |    |
@@ -304,7 +304,7 @@ Any frame sent by `engine_ecu`, `abs_ecu`, `cluster_ecu`, `attacker.py`, or `udp
                                                                  eval/evaluate.py
 ```
 
-1. `attacker.py --mode udp --target canpi:5555` on the Windows laptop sends `RUN_START`, `ATTACK_START`, `FRAME` packets (or `CAPTURE_REQ`/`CAPTURE_RESP` for `replay` and `ATTACK_START`/`ATTACK_END` markers for `suspension`), and `RUN_END` over Ethernet LAN to `canpi:5555`.
+1. `attacker.py --mode udp --target canpi:5555` on the Windows laptop sends `RUN_START`, `ATTACK_START`, `FRAME` packets (or `CAPTURE_REQ`/`CAPTURE_RESP` for `replay` and `ATTACK_START`/`ATTACK_END` markers for `suspension`), and `RUN_END` over Wi-Fi (UDP) to `canpi:5555`.
 2. `udp_bridge.py` on `canpi` receives each datagram, writes CAN frames onto `vcan0` (or delivers `SIGSTOP`/`SIGCONT` to the target ECU on `canpi`), and logs Pi-side `CLOCK_MONOTONIC` timestamps into `logs/bridge_rx.jsonl` and `logs/ground_truth.jsonl`.
 3. From `vcan0` onward (`ids_gateway.py -> logs/alerts.jsonl -> eval/evaluate.py`), Path B is identical to Path A.
 
@@ -490,7 +490,7 @@ Written by `gateway/ids_gateway.py --record` during E1 runs so every frame recei
   1. **E1 — Pi-Local Baseline**: All 5 scenarios (`spoof`, `fuzz`, `flood`, `replay`, `suspension`) executed locally on `canpi` with default `timing_tolerance = 0.5`, plus 10 × 5-min clean runs, with `--record` capturing each run's frames and Pi `CLOCK_MONOTONIC` timestamps to `logs/recordings/<run_id>.jsonl`.
   2. **E2 — Timing Tolerance Sweep (Offline Replay)**: Replays the saved E1 recordings through `gateway/ids_gateway.py --offline <recording> --tolerance 0.2` and `--tolerance 1.0` (`tol = 0.5` is E1 itself) to quantify false-alarm vs. detection-delay/blindness trade-offs in minutes instead of ~7.5 hours of redundant live runs.
   3. **E3 — CPU Stress & Thermal Resilience**: 10 × 5-min clean runs while `stress-ng --cpu 4 --timeout 300s` saturates all 4 Cortex-A76 cores; records SoC temperature (start / peak / end via `vcgencmd measure_temp` or `/sys/class/thermal/thermal_zone0/temp`) alongside clean false-alarm rate.
-  4. **E4 — Remote Laptop Over Ethernet vs. E1**: All 5 scenarios (`20 × 60 s` each, `tol = 0.5`) launched from the Windows laptop using a simple PowerShell or Python loop script calling `attacker.py --mode udp --target canpi:5555` against `canpi` running the ECUs, gateway, and `udp_bridge.py` (Pi `CLOCK_MONOTONIC` timestamps in `logs/ground_truth.jsonl`), compared side-by-side against E1.
+  4. **E4 — Remote Laptop Over Wi-Fi (UDP) vs. E1**: All 5 scenarios (20 × 60 s each, `tol = 0.5`) launched from the Windows laptop using a simple PowerShell or Python loop script calling `attacker.py --mode udp --target canpi:5555` against `canpi` running the ECUs, gateway, and `udp_bridge.py` (Pi `CLOCK_MONOTONIC` timestamps in `logs/ground_truth_e4.jsonl`), compared side-by-side against E1.
 
 ### 7.2 Required Metrics & Exact Formulas
 
