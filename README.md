@@ -1,5 +1,7 @@
 # CAN Bus Intrusion Detection System (IDS) on Raspberry Pi 5
 
+[![CI](https://github.com/Harsh-741-hash/can-bus-intrusion-detector/actions/workflows/ci.yml/badge.svg)](https://github.com/Harsh-741-hash/can-bus-intrusion-detector/actions/workflows/ci.yml)
+
 A simulated 3-ECU automotive CAN bus and 5-detector intrusion detection system running on a Raspberry Pi 5 over Linux `vcan0`, paired with a remote Windows laptop attacker sending frames over UDP with no physical CAN hardware required. Across E1 (20 runs per attack, 50 min clean traffic), it detected 100% of all 5 attack types with 0 false alarms/min on clean traffic and median detection delays of ~0.15 ms for frame-based attacks and ~14 ms for ECU suspension. Under 4-core CPU stress: 1.8 false alarms/min at default priority, 0 in one run with `SCHED_FIFO` (`chrt -f 50`).
 
 ![CAN Bus IDS live terminal demo](docs/demo.gif)
