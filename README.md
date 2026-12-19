@@ -15,7 +15,7 @@ A simulated in-vehicle CAN bus and 5-stage intrusion detection system running on
   - `abs_ecu`: `0x1A0` (`VehicleSpeed`, 4 B) and `0x1B0` (`BrakeStatus`, 4 B) every `20 ms` (`50 + 50 = 100` fps)
   - `cluster_ecu`: reads `0x0C0`/`0x1A0`/`0x1B0` for a live 10 Hz console readout and sends `0x3E0` (`ClusterStatus`, 3 B) every `100 ms` (`10` fps)
 - **Python IDS Gateway (`python-can`, `cantools`)**: Reads every frame on `vcan0` (or replays `--record` JSON Lines logs in `--offline` mode) and runs five detectors in fixed order:
-  1. **Flood (`D3`)**: `> 40` frames in a `100 ms` sliding window (vs. `21` nominal), rate-limited to 1 alert / `100 ms`
+  1. **Flood (`D3`)**: `> 40` frames in a `100 ms` bus-wide sliding window across all CAN IDs (vs. `21` nominal), rate-limited to 1 alert / `100 ms` — so during a flood, whichever frame lands on the next alert tick (including normal `0x0C0`/`0x1A0`/`0x1B0` frames) is reported with `window_rate_exceeded`
   2. **Unknown ID (`D1`)**: extended IDs, IDs outside `dbc/vehicle.dbc`, or DLC mismatches (short-circuits `D2`/`D5`/`D4`)
   3. **Timing (`D2`)**: inter-arrival gap outside `GenMsgCycleTime * (1 ± tol)`, plus a `5 ms` watchdog for silent-ECU suspension
   4. **Sequence (`D5`)**: CRC-8 SAE J1850 (`poly 0x1D`, `init 0xFF`, `xor-out 0xFF`) and 4-bit `+1 mod 16` alive counter (gates baseline updates)
