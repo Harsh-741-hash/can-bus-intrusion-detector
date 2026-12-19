@@ -25,14 +25,14 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
-# 2. Build C libraries, ECUs, and tests
+# 2. Build C libraries, ECUs, and tests (or simply run: make && make test)
 make -C transport && make -C ecus && make -C tests
 
 # 3. Unit tests (no vcan0 required)
 ./tests/test_crc8
 pytest -q
 
-# 4. Bring up vcan0 and run SocketCAN transport test (requires vcan0)
+# 4. Bring up vcan0 and run SocketCAN transport test (skips cleanly if vcan0 is absent)
 sudo ./scripts/setup_vcan0.sh
 ./tests/test_transport vcan0
 
