@@ -2,6 +2,12 @@
 
 ![CAN Bus IDS live terminal demo](docs/demo.gif)
 
+
+
+https://github.com/user-attachments/assets/189c731a-0b21-4721-818e-4f43deef1d88
+
+
+
 A simulated in-vehicle CAN bus and 5-stage intrusion detection system running on a **Raspberry Pi 5 (`aarch64`, Raspberry Pi OS Lite 64-bit, `canpi`)** over Linux virtual CAN (`vcan0`), paired with a **Windows laptop** acting as a remote compromised node over UDP—with zero physical CAN hardware required.
 
 > **Current Status:** All four experiments (**E1–E4**) are complete on `canpi` (detector code at commit `1f6915b`). **Phase 7** (review, closed-book detector rebuild, and interview prep) is underway.
