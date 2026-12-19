@@ -144,8 +144,7 @@ E4 ran 5 × 20 = 100 attacks from the Windows laptop over a phone Wi-Fi hotspot 
 
 - [docs/README.md](docs/README.md) — Documentation index
 - [docs/architecture.md](docs/architecture.md) — System architecture, `can_transport` & detector specs, JSONL schemas, Pi 5 resource budgets, and SecOC analysis
-- [docs/project-plan.md](docs/project-plan.md) — 7-phase build, test, and evaluation plan
-- [docs/readme-outline.md](docs/readme-outline.md) — Planned repository tree and results template
+- [docs/design-decisions.md](docs/design-decisions.md) — Key design decisions and trade-offs
 - [dbc/vehicle.dbc](dbc/vehicle.dbc) — Canonical CAN database
 
 ## License
