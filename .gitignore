@@ -13,8 +13,9 @@ __pycache__/
 venv/
 .pytest_cache/
 
-# Runtime logs & recordings
-logs/
+# Runtime logs & recordings (keep aggregated eval_summary.csv tracked)
+logs/*
+!logs/eval_summary.csv
 
 # Local reference PDFs
 *.pdf

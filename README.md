@@ -2,12 +2,12 @@
 
 A simulated in-vehicle CAN bus and 5-stage intrusion detection system running on a **Raspberry Pi 5 (`aarch64`, Raspberry Pi OS Lite 64-bit, `canpi`)** over Linux virtual CAN (`vcan0`), paired with a **Windows laptop** acting as a remote compromised node over UDP—with zero physical CAN hardware required.
 
-> **Current Project Status:** Phases 1–5 and the Phase 6 evaluation harness (`eval/run_experiments.py`, `eval/evaluate.py`) are implemented and verified on `canpi`. Full `E1`–`E3` runs are underway on `canpi`, with `E4` and Phase 7 (`README.md` final results) next in [docs/project-plan.md](docs/project-plan.md).
+> **Current Status:** Phases 1–5 and the **E1–E3** benchmarks (including offline E2 replay and `stress-ng` E3 runs) are complete on `canpi` (evaluated at commit `1f6915b`). **E4** (laptop-over-LAN UDP attacks via `scripts/run_laptop_e4.ps1`) and final Phase 7 write-up remain.
 
 ## Architecture
 
-- **Virtual Bus (`vcan0`)**: Linux `vcan0` on `canpi` connects all local C ECUs and the Python IDS gateway inside kernel space. Because `vcan` is host-local, remote laptop attacks travel over UDP to `attacker/udp_bridge.py` on `canpi`, which injects frames onto `vcan0` and stamps Pi-side `CLOCK_MONOTONIC` ground-truth times.
-- **`can_transport` (C)**: Unified C API (`can_open`, `can_send`, `can_recv`, `can_close`) dispatching between Linux SocketCAN (`vcan0`) and a portable 16-byte big-endian UDP multicast backend (`239.255.0.1:5000`).
+- **Virtual Bus (`vcan0`)**: Linux `vcan0` on `canpi` connects the three C ECUs and the Python IDS gateway inside kernel space. Because `vcan` is local to one Linux host, remote laptop attacks travel over UDP to `attacker/udp_bridge.py` on `canpi`, which injects frames onto `vcan0` and records Pi-side `CLOCK_MONOTONIC` timestamps.
+- **`can_transport` (C)**: Unified C API (`can_open`, `can_send`, `can_recv`, `can_close`) dispatching at runtime between Linux SocketCAN (`vcan0`) and a portable 16-byte big-endian UDP multicast backend (`239.255.0.1:5000`).
 - **Three C ECUs (`210` frames/s nominal)**: Scheduled with `clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME)` and missed-deadline resync (preventing catch-up bursts after `SIGSTOP`/`SIGCONT`):
   - `engine_ecu`: `0x0C0` (`EngineData`, 8 B) every `10 ms` (`100` fps)
   - `abs_ecu`: `0x1A0` (`VehicleSpeed`, 4 B) and `0x1B0` (`BrakeStatus`, 4 B) every `20 ms` (`50 + 50 = 100` fps)
@@ -28,26 +28,37 @@ A simulated in-vehicle CAN bus and 5-stage intrusion detection system running on
 | `0x1B0` | `BrakeStatus` | `ABS` | `20 ms` | `BrakePressure`, `PedalPressed`, `Brake_Alive`, `Brake_CRC` | `500` bar/s |
 | `0x3E0` | `ClusterStatus` | `Cluster` | `100 ms` | 4 warning lamps, `Cluster_Alive`, `Cluster_CRC` | — |
 
-## Evaluation Plan (`E1`–`E4`)
+## Measured Results (`canpi`, `CLOCK_MONOTONIC`)
 
-Five scripted attacks (`spoof`, `fuzz`, `flood`, `replay`, `suspension`; `20 × 60 s` each) plus `10 × 5-min` clean baselines, scored exclusively on the Pi's `CLOCK_MONOTONIC` (detection delay = attack frame sent -> alert raised on the Pi, measured from `ts_alert_ns - attack_start_mono_ns`):
+Full raw summary: [logs/eval_summary.csv](logs/eval_summary.csv).  
+**Detection delay** is measured on the Pi's `CLOCK_MONOTONIC` from immediately before the attack frame is sent (or `SIGSTOP` is issued) until the raising detector finishes (`ts_alert_ns - attack_start_mono_ns`).
 
-- **E1 (Pi Baseline, `tol = 0.5`)**: Local attacks + clean runs on `canpi`, recorded per run with `--record`.
-- **E2 (Timing Tolerance Sweep)**: Offline replay of E1 recordings via `--offline` at `tol = 0.2` and `1.0` (`tol = 0.5` is E1 itself).
-- **E3 (CPU & Thermal Load)**: Clean baseline under `stress-ng --cpu 4 --timeout 300s` with SoC temperature logged.
-- **E4 (Remote Laptop Over LAN)**: Windows laptop loop calling `attacker.py --mode udp --target canpi:5555` through `udp_bridge.py`, compared against E1.
+| Exp | Scenario / Condition | Runs | Det (%) | Clean FA/min | Out-Win FA/min | Median (ms) | Worst (ms) | Detectors Fired | Notes |
+|---|---|---:|---:|---:|---:|---:|---:|---|---|
+| **E1** | `spoof` (`tol=0.5`) | 20 | 100.0 | N/A | 0.000 | 0.154 | 0.189 | `plausibility,sequence,timing` | |
+| **E1** | `fuzz` (`tol=0.5`) | 20 | 100.0 | N/A | 0.844 | 0.143 | 0.184 | `plausibility,sequence,timing,unknown_id` | See analysis below |
+| **E1** | `flood` (`tol=0.5`) | 20 | 100.0 | N/A | 0.000 | 0.147 | 0.201 | `flood,unknown_id` | |
+| **E1** | `replay` (`tol=0.5`) | 20 | 100.0 | N/A | 0.000 | 0.154 | 0.201 | `plausibility,sequence,timing` | |
+| **E1** | `suspension` (`tol=0.5`) | 20 | 100.0 | N/A | 0.000 | 14.243 | 15.123 | `timing` | |
+| **E1** | `clean` (`tol=0.5`, 50 min) | 10 | N/A | 0.000 | N/A | N/A | N/A | `none` | |
+| **E2** | `tol=0.2` (attacks, replay) | 100 | 100.0 | N/A | 0.276 | 0.117 | 14.987 | `flood,plausibility,sequence,timing,unknown_id` | Offline replay of E1 |
+| **E2** | `tol=0.2` (clean, replay) | 10 | N/A | 0.000 | N/A | N/A | N/A | `none` | Offline replay of E1 |
+| **E2** | `tol=0.5` (attacks, E1) | 100 | 100.0 | N/A | 0.169 | 0.151 | 15.123 | `flood,plausibility,sequence,timing,unknown_id` | E1 baseline |
+| **E2** | `tol=0.5` (clean, E1) | 10 | N/A | 0.000 | N/A | N/A | N/A | `none` | E1 baseline |
+| **E2** | `tol=1.0` (attacks, replay) | 100 | 100.0 | N/A | 0.092 | 0.117 | 19.987 | `flood,plausibility,sequence,timing,unknown_id` | Offline replay of E1 |
+| **E2** | `tol=1.0` (clean, replay) | 10 | N/A | 0.000 | N/A | N/A | N/A | `none` | Offline replay of E1 |
+| **E3** | `clean` under `stress-ng --cpu 4` | 10 | N/A | **1.800** | N/A | N/A | N/A | `timing` | Default priority (`50.1 → 60.6 → 55.6 °C`) |
+| **E4** | Laptop UDP attacks vs. E1 (`tol=0.5`) | — | pending | N/A | pending | pending | pending | pending | Run via `scripts/run_laptop_e4.ps1` |
 
-## Measured Results
+### Analysis Notes from the Real Logs
 
-All metrics below will be populated directly from `logs/eval_summary.csv` after Phase 6 runs on `canpi`:
-
-| Experiment | Scenario / Condition | Detection Rate (%) | Clean FA / min | Median Delay (ms) | Worst Delay (ms) | Detectors Fired |
-|---|---|---:|---:|---:|---:|---|
-| **E1** | `spoof`, `fuzz`, `flood`, `replay`, `suspension` (`tol = 0.5`) | `<measured in the evaluation phase>` | N/A | `<measured in the evaluation phase>` | `<measured in the evaluation phase>` | `<measured in the evaluation phase>` |
-| **E1** | `clean` baseline (`tol = 0.5`, 10 × 5 min) | N/A | `<measured in the evaluation phase>` | N/A | N/A | `<measured in the evaluation phase>` |
-| **E2** | `tol = 0.2` / `0.5` / `1.0` (offline E1 replay) | `<measured in the evaluation phase>` | `<measured in the evaluation phase>` | `<measured in the evaluation phase>` | `<measured in the evaluation phase>` | `<measured in the evaluation phase>` |
-| **E3** | `clean` under `stress-ng --cpu 4` | N/A | `<measured in the evaluation phase>` | N/A | N/A | `<measured in the evaluation phase>` |
-| **E4** | Laptop UDP attacks vs. E1 (`tol = 0.5`) | `<measured in the evaluation phase>` | N/A | `<measured in the evaluation phase>` | `<measured in the evaluation phase>` | `<measured in the evaluation phase>` |
+- **E1 `fuzz` outside-window alerts (`0.844` FA/min):**
+  - **Post-attack (`0–100 ms` after `attack_end`):** `25` alerts (`19` `unknown_id`, `2` `max_rate_exceeded`, `1` `signal_out_of_range`, `1` `alive_repeat`, `1` `crc_mismatch`, `1` `inter_arrival_too_short`) — in-flight fuzz frames finishing right after `attack_end`. Zero alerts occurred in `100 ms–1 s` or `> 1 s` after `attack_end`.
+  - **Pre-attack (`E1_fuzz_02` only):** `11` alerts occurred `4.235 s` after `run_start` (`5.84 s` before `attack_start`) during a single `~34–53 ms` gateway stall and catch-up (`0x0C0`/`0x1A0`/`0x1B0` `timing` alerts plus one `Speed` `max_rate_exceeded` from the compressed `6.235 ms` `dt_s`). Those 11 alerts account for the entire `0.844` out-of-window FA/min.
+- **E3 CPU stress (`1.800` FA/min headline at default priority vs. `chrt -f 50` check):**
+  - Under default scheduling priority (`10 × 5 min = 50 min` with `stress-ng --cpu 4`), all `90` alerts were `timing` alerts on `0x0C0` (`10 ms` period, `[5.0, 15.0] ms` bounds): `42` `inter_arrival_too_long` (min `15.00`, median `16.24`, max `17.38 ms`), `38` `inter_arrival_too_short` (min `2.62`, median `3.75`, max `4.78 ms`), and `10` `missing_frame_timeout` (min `15.42`, median `15.44`, max `15.47 ms`). The late+early medians sum to `19.99 ms ≈ 2 × 10 ms`, showing the C ECU stayed on schedule while the Python gateway was briefly preempted.
+  - One follow-up 5-minute E3 run with the gateway scheduled at `sudo chrt -f 50` produced **`0` alerts (`0.000` FA/min)** at the same peak SoC temperature (`start 48.5 °C`, `peak 60.6 °C`, `end 54.5 °C`), confirming CPU scheduling preemption rather than thermal throttling.
+- **Disk usage on `canpi`:** Code, tests, DBC, and docs take `< 1 MB`. Runtime `logs/` totals `709M` (`logs/e2`: `316M`, `logs/recordings`: `235M`, `logs/alerts.jsonl`: `159M`, dominated by `E1_flood` `unknown_id` alerts and the 110 recorded E1 runs). `logs/*` is gitignored with only `logs/eval_summary.csv` tracked.
 
 ## Known Limitations & Path to AUTOSAR SecOC
 
@@ -57,8 +68,8 @@ Because CAN has no built-in sender authentication and CRC-8 SAE J1850 is unkeyed
 
 - [docs/README.md](docs/README.md) — Documentation index
 - [docs/architecture.md](docs/architecture.md) — System architecture, `can_transport` & detector specs, JSONL schemas, Pi 5 resource budgets, and SecOC analysis
-- [docs/project-plan.md](docs/project-plan.md) — 7-phase build, test, and evaluation plan (Phase 1 verified)
-- [docs/readme-outline.md](docs/readme-outline.md) — Full planned repository tree and evaluation results template
+- [docs/project-plan.md](docs/project-plan.md) — 7-phase build, test, and evaluation plan
+- [docs/readme-outline.md](docs/readme-outline.md) — Planned repository tree and results template
 - [dbc/vehicle.dbc](dbc/vehicle.dbc) — Canonical CAN database
 
 ## License

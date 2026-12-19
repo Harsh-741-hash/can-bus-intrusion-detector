@@ -1,6 +1,6 @@
 # Documentation Index — CAN Bus Intrusion Detection System (IDS)
 
-> This directory holds the system architecture, phase-by-phase build plan, and README template alongside the CAN database ([`../dbc/vehicle.dbc`](../dbc/vehicle.dbc)). Phases 1–5 and the Phase 6 evaluation harness are implemented on `canpi`; final E1–E4 benchmarks and Phase 7 follow [`project-plan.md`](./project-plan.md).
+> This directory holds the system architecture, phase-by-phase build plan, and README template alongside the CAN database ([`../dbc/vehicle.dbc`](../dbc/vehicle.dbc)). Phases 1–5 and the E1–E3 benchmarks are complete on `canpi` (see root [`../README.md`](../README.md) and `../logs/eval_summary.csv`); E4 and Phase 7 follow [`project-plan.md`](./project-plan.md).
 
 ---
 
