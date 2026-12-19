@@ -49,6 +49,11 @@ int main(int argc, char **argv) {
     can_ctx_t tx;
     int rc = can_open(&rx, endpoint, 80);
     if (rc < 0) {
+        if (strchr(endpoint, ':') == NULL &&
+            (rc == -ENODEV || rc == -EAFNOSUPPORT || rc == -EPROTONOSUPPORT || rc == -ENETDOWN)) {
+            printf("SKIP: %s not available (run scripts/setup_vcan0.sh)\n", endpoint);
+            return 0;
+        }
         fprintf(stderr, "can_open(rx, %s) failed: %d (%s)\n", endpoint, rc, strerror(-rc));
         return 1;
     }
