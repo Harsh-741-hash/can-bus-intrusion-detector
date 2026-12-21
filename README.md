@@ -153,4 +153,4 @@ E4 ran 5 × 20 = 100 attacks from the Windows laptop over a phone Wi-Fi hotspot 
 
 MIT License — see [LICENSE](LICENSE).
 
-See also: [qnx-telemetry-pipeline](https://github.com/Harsh-741-hash/qnx-telemetry-pipeline) — 100 Hz telemetry pipeline on QNX OS 8.0 and Raspberry Pi 5 (`MsgSend` IPC, jitter & priority inheritance benchmarks).
+See also: [qnx-telemetry-pipeline](https://github.com/Harsh-741-hash/qnx-telemetry-pipeline) — 100 Hz telemetry pipeline on QNX OS 8.0 and Raspberry Pi 5 (`MsgSend` IPC, jitter & priority inheritance benchmarks). [blackbox-flight-recorder](https://github.com/Harsh-741-hash/blackbox-flight-recorder) — Crash-safe telemetry recorder on Raspberry Pi 5.
