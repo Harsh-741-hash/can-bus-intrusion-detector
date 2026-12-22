@@ -1,7 +1,8 @@
-# CAN Bus Intrusion Detection System (IDS) — System Architecture
+# Architecture
 
-> **Scope**: System architecture for the Raspberry Pi 5 + Windows laptop CAN bus intrusion detection system.  
-> **Single Source of Truth**: All CAN IDs, DLCs, signal bit layouts, scaling, bounds, cycle times, rate limits, value tables, and CRC parameters are governed by [`dbc/vehicle.dbc`](../dbc/vehicle.dbc).
+This is the detailed reference: message layouts, detector rules, log formats and how the results are calculated. For an overview, start with the [README](../README.md).
+
+IDs, lengths, signal layouts, limits and cycle times all come from [`dbc/vehicle.dbc`](../dbc/vehicle.dbc). If this page and that file ever disagree, the file is right.
 
 ---
 
@@ -115,13 +116,13 @@ def crc8_j1850(data: bytes) -> int:
 
 ## 3. Component Responsibilities
 
-Planned directory structure follows the project layout:
+The code is split like this:
 - `transport/` (`can_transport` C library)
 - `ecus/` (`crc8_j1850.{h,c}`, `engine_ecu.c`, `abs_ecu.c`, `cluster_ecu.c`)
 - `gateway/` (`ids_gateway.py`, `detectors/{crc8,unknown_id,timing,flood,plausibility,sequence}.py`)
 - `attacker/` (`attacker.py`, `scenarios.py`, `udp_bridge.py`)
 - `eval/` (`run_experiments.py`, `evaluate.py`)
-- `scripts/` (`setup_vcan0.sh`, `run_ecus.sh`, optional multicast 16-byte wire-frame receiver & laptop E4 loop helper)
+- `scripts/` (`setup_vcan0.sh`, `run_ecus.sh`, the laptop loop for E4 and the demo)
 
 ### 3.1 `can_transport` C Library (`transport/`)
 
@@ -208,7 +209,7 @@ Any frame sent by `engine_ecu`, `abs_ecu`, `cluster_ecu`, `attacker.py`, or `udp
 
 - **Canonical CLI (Live)**: `python3 gateway/ids_gateway.py --channel vcan0 --tolerance 0.5 --log logs/alerts.jsonl [--record logs/recordings/<run_id>.jsonl]`
 - **Canonical CLI (Offline Replay)**: `python3 gateway/ids_gateway.py --offline logs/recordings/<run_id>.jsonl --tolerance {0.2,0.5,1.0} --log logs/alerts_replay.jsonl`
-- Loads `dbc/vehicle.dbc` once at startup via `cantools.database.load_file("dbc/vehicle.dbc")` as the single source of truth for IDs, DLCs, `GenMsgCycleTime`, signal bit layouts, `[minimum, maximum]`, and `MaxRatePerSec`.
+- Loads `dbc/vehicle.dbc` once at startup via `cantools.database.load_file("dbc/vehicle.dbc")` for IDs, DLCs, `GenMsgCycleTime`, signal bit layouts, `[minimum, maximum]`, and `MaxRatePerSec`.
 - Opens `vcan0` via `python-can` (`can.interface.Bus(channel="vcan0", interface="socketcan")`) in live mode, or reads pre-recorded JSON Lines frames in `--offline <recording>` mode.
 - Runs a single deterministic event loop calling `frame = bus.recv(timeout=0.005)` in live mode (or iterating recorded frames and advancing simulated watchdog ticks in `--offline` mode):
   - When a frame arrives, timestamps `now_ns = time.monotonic_ns()` immediately (or uses the recorded Pi `ts_mono_ns` in `--offline` mode) and runs the 5-detector pipeline (`D3 -> D1 -> D2 -> D5 -> D4`).
@@ -498,7 +499,7 @@ For each `(experiment, scenario)` pair, `eval/evaluate.py` joins `logs/alerts.js
 
 1. **Detection Rate (%)**:
    A run $r$ is **detected** if at least one alert has `ts_mono_ns ∈ [attack_start_mono_ns, attack_end_mono_ns + 1_000_000_000]` (allowing up to 1 s tail for final timeout/window expiry).
-   $$\text{Detection Rate (\%)} = 100 \times \frac{\text{detected\_runs}}{20}$$
+   $$\text{Detection Rate (\%)} = 100 \times \frac{\text{detected\_runs}}{\text{scored\_runs}}$$
 
 2. **False Alarms / min (Clean)**:
    Measured over the 10 × 5-minute (`50 min` total) clean runs (and pre/post-attack clean segments where reported):
@@ -517,25 +518,9 @@ For each `(experiment, scenario)` pair, `eval/evaluate.py` joins `logs/alerts.js
 
 ---
 
-## 8. Raspberry Pi 5 CPU, RAM, and Disk Budgets
+## 8. CPU, memory and disk use
 
-Hardware target: **Raspberry Pi 5** (BCM2712 4× Cortex-A76 @ 2.4 GHz, **8 GB RAM**, **128 GB microSD**, Raspberry Pi OS Lite 64-bit).
-
-| Resource | Component / Scope | Budget | Notes |
-|---|---|---:|---|
-| **CPU** | 3 C ECUs combined (`210 fps`) | `< 2%` of 1 core (`< 0.5%` total) | Blocking `clock_nanosleep` + integer/byte ops |
-| **CPU** | Python IDS Gateway (`210 fps`) | `< 8%` of 1 core (`< 2.0%` total) | `python-can` + `cantools` decode + 5 detectors |
-| **CPU** | Python IDS Gateway (`5,000 fps` flood) | `< 25%` of 1 core | `D3` + `D1` short-circuit avoid unnecessary decoding |
-| **CPU** | UDP Bridge (`udp_bridge.py`) | `< 1%` normal / `< 10%` flood (1 core) | Unicast UDP recv -> `vcan0` write |
-| **CPU** | **Total steady-state stack** | **`< 3%` of 4-core Pi 5** | `> 95%` headroom; E3 validates behavior at `100%` `stress-ng` load |
-| **RAM** | Raspberry Pi OS Lite 64-bit baseline | `~250–350 MB` | Headless Lite image |
-| **RAM** | 3 C ECUs combined | `< 15 MB` RSS (`< 5 MB` each) | Static buffers only, zero dynamic growth |
-| **RAM** | Python IDS Gateway | `~40–65 MB` RSS | Bounded `100 ms` `deque` + fixed 4-ID state dicts |
-| **RAM** | UDP Bridge + Eval Harness | `~50–80 MB` RSS | Streamed JSONL writes |
-| **RAM** | **Total project stack** | **`< 180 MB` RSS** | **`< 2.5%` of `8,192 MB` RAM** |
-| **Disk** | OS + toolchain (`gcc`, `python3`, `can-utils`, `stress-ng`, venv) | `~4–6 GB` | One-time installation on 128 GB microSD |
-| **Disk** | Repo docs/source + compiled binaries | `< 50 MB` | Lightweight C/Python footprint |
-| **Disk** | Runtime logs + E1 recordings (full E1–E4 suite) | `< 350 MB` | `~300 bytes/alert` (`D3` rate-limited) + `~180 MB` E1 JSONL recordings (`< 0.3%` of 128 GB) |
+The measured values are in [results.md](results.md#what-it-needs). Two choices keep them low: the flood and unknown-ID checks run before any decoding, and flood alerts are limited to one every 100 ms, so a flood does not fill the microSD card with log lines.
 
 ---
 

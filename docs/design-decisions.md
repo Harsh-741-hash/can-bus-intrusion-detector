@@ -1,6 +1,6 @@
-# Design Decisions & Trade-Offs
+# Design decisions
 
-A short record of the key architectural decisions in this CAN bus IDS and the trade-offs accepted.
+Why this detector is built the way it is, and what each choice cost. The experiments (E1 to E4) are described in [results.md](results.md). D1 to D5 are the detectors: D1 unknown ID, D2 timing, D3 flood, D4 plausibility, D5 sequence.
 
 ## 1. Fixed Detector Pipeline Order (`D3 -> D1 -> D2 -> D5 -> D4`)
 
